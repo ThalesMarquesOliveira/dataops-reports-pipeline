@@ -7,6 +7,7 @@ dependencies = [
     "anyio>=4.16.0",
     "fastapi>=0.166.0",
     "httpx>=0.29.0",
+    "polars>=2.2.0",
     "psycopg[binary,pool]>=3.3.10",
     "pydantic>=2.14.4",
     "pydantic-settings>=2.16.4",
@@ -34,6 +35,8 @@ select = ["E", "F", "I", "UP", "B", "SIM", "RUF"]
 pythonVersion = "3.13"
 typeCheckingMode = "strict"
 include = ["src"]
+reportUnknownMemberType = false
+
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

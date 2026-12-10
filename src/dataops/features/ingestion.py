@@ -1,19 +1,21 @@
-import time
 import asyncio
+import time
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from datetime import date, timedelta
 from decimal import Decimal, InvalidOperation
-from collections.abc import Awaitable, Callable
 from typing import Any, Literal, cast
 
 from dataops.shared.result import DomainError, Err, Ok, Result
 
 MAX_WINDOW_DAYS = 60
 
+
 @dataclass(frozen=True, slots=True)
 class DateRange:
     start: date
     end: date
+
 
 def report_window(
     today: date,
@@ -27,10 +29,14 @@ def report_window(
 
     start_date = start or planned_start or (end_date - timedelta(days=MAX_WINDOW_DAYS - 1))
     if start_date > end_date:
-        return Err(DomainError("INVALID_WINDOW", "a data de início não pode estar após a data final"))
+        return Err(
+            DomainError("INVALID_WINDOW", "a data de inicio não pode estar apos a data final")
+        )
     days = (end_date - start_date).days + 1
     if days > MAX_WINDOW_DAYS:
-        return Err(DomainError("INVALID_WINDOW", f"janela tem {days} dias, máximo é {MAX_WINDOW_DAYS}"))
+        return Err(
+            DomainError("INVALID_WINDOW", f"janela tem {days} dias, maximo é {MAX_WINDOW_DAYS}")
+        )
     return Ok(DateRange(start=start_date, end=end_date))
 
 
@@ -42,6 +48,7 @@ class MediaRow:
     clicks: int
     impressions: int
     cost: Decimal
+
 
 def parse_media_rows(raw_rows: list[dict[str, Any]]) -> Result[tuple[MediaRow, ...], DomainError]:
     rows: list[MediaRow] = []
@@ -69,15 +76,18 @@ def parse_media_rows(raw_rows: list[dict[str, Any]]) -> Result[tuple[MediaRow, .
                 )
             )
         except (KeyError, TypeError, ValueError, InvalidOperation) as err:
-            return Err(DomainError("VALIDATION_ERROR", f"linha {i}: dados inválidos ({err})"))
+            return Err(DomainError("VALIDATION_ERROR", f"linha {i}: dados invalidos ({err})"))
     return Ok(tuple(rows))
 
+
 type ReportType = Literal["transactions", "products", "media_performance"]
+
 
 @dataclass(frozen=True, slots=True)
 class ReportStatus:
     created_at: str
     ready: bool
+
 
 @dataclass(frozen=True, slots=True)
 class ReportData:
@@ -86,9 +96,11 @@ class ReportData:
     products: list[dict[str, Any]]
     media: tuple[MediaRow, ...]
 
+
 type GenerateReportFn = Callable[[DateRange], Awaitable[Result[str, DomainError]]]
 type CheckReportFn = Callable[[str], Awaitable[Result[ReportStatus, DomainError]]]
 type GetReportDataFn = Callable[[str, ReportType], Awaitable[Result[Any, DomainError]]]
+
 
 async def collect_reports(
     check_report: CheckReportFn,
@@ -98,7 +110,8 @@ async def collect_reports(
     wait_start: float = 5.0,
     wait_max: float = 15.0,
     sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
-    now: Callable[[], float] = time.monotonic,) -> Result[ReportData, DomainError]:
+    now: Callable[[], float] = time.monotonic,
+) -> Result[ReportData, DomainError]:
     deadline = now() + timeout
     wait = wait_start
 
@@ -112,7 +125,11 @@ async def collect_reports(
             case Ok():
                 remaining = deadline - now()
                 if remaining <= 0:
-                    return Err(DomainError("REPORT_TIMEOUT", f"relatório {process_id} expirou após {timeout}s"))
+                    return Err(
+                        DomainError(
+                            "REPORT_TIMEOUT", f"relatório {process_id} expirou após {timeout}s"
+                        )
+                    )
                 await sleep(min(wait, remaining))
                 wait = min(wait_max, wait * 1.5)
 
@@ -126,7 +143,11 @@ async def collect_reports(
         case (Err() as err, _, _) | (_, Err() as err, _) | (_, _, Err() as err):
             return err
         case (Ok(tx), Ok(prods), Ok(raw_media)):
-            if not isinstance(tx, dict) or not isinstance(prods, list) or not isinstance(raw_media, list):
+            if (
+                not isinstance(tx, dict)
+                or not isinstance(prods, list)
+                or not isinstance(raw_media, list)
+            ):
                 return Err(DomainError("VALIDATION_ERROR", "formato inesperado no payload da API"))
             tx_data = cast(dict[str, Any], tx)
             prod_data = cast(list[dict[str, Any]], prods)
@@ -144,4 +165,3 @@ async def collect_reports(
                             media=media,
                         )
                     )
-    
