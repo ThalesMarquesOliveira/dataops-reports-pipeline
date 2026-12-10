@@ -1,0 +1,46 @@
+services:
+  postgres:
+    image: postgres:17.4-alpine
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-dataops}
+      POSTGRES_USER: ${POSTGRES_USER:-dataops}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-dataops}
+    ports:
+      - "${POSTGRES_PORT:-5433}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./sql/00_schema.sql:/docker-entrypoint-initdb.d/00_schema.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    networks:
+      - dataops_net
+
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-dataops}:${POSTGRES_PASSWORD:-dataops}@postgres:5432/${POSTGRES_DB:-dataops}
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./data:/app/data
+      - ./input:/app/input:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - dataops_net
+
+volumes:
+  postgres_data:
+
+networks:
+  dataops_net:
+    driver: bridge
