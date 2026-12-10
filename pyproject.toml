@@ -46,12 +46,10 @@ markers = ["live: tests that call the live external reporting API"]
 
 [dependency-groups]
 dev = [
-    "hypothesis>=6.170.35",
     "pyright>=1.1.414",
     "pytest>=9.2.0",
     "pytest-asyncio>=1.5.0",
     "pytest-cov>=7.1.0",
-    "pytest-httpserver>=1.2.1",
     "respx>=0.23.1",
     "ruff>=0.17.6",
 ]
