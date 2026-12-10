@@ -48,6 +48,7 @@ async def run_sql_reconciliation(
                 for name in ddl_files:
                     await cur.execute((sql_dir / name).read_bytes())
 
+                # limpa apenas o run_id atual para garantir idempotencia sem TRUNCATE global
                 await cur.execute(
                     "DELETE FROM bronze_media_performance WHERE run_id = %s", (run_id,)
                 )

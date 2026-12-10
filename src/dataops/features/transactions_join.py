@@ -6,6 +6,7 @@ from dataops.shared.result import DomainError, Err, Ok, Result
 
 
 def sanitize_transactions(raw: dict[str, Any]) -> dict[str, dict[str, Any]]:
+    # projeta apenas cidade e estado para que PII nunca chegue na Bronze ou Gold
     clean: dict[str, dict[str, Any]] = {}
     for tx_id, data in raw.items():
         user: dict[str, Any] = data.get("user_data") or {}
@@ -76,6 +77,7 @@ def join_transactions(
     tx_df = pl.DataFrame(tx_rows).with_columns(pl.col(pl.String).str.strip_chars())
     prod_df = pl.DataFrame(prod_rows).with_columns(pl.col(pl.String).str.strip_chars())
 
+    # anti-join garante que nenhum produto orfao passe silenciosamente
     orphans = prod_df.join(tx_df, on="transaction_id", how="anti")
     if not orphans.is_empty():
         ids = orphans["transaction_id"].unique().to_list()

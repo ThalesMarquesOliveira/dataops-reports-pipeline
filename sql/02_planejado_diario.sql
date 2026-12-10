@@ -7,6 +7,7 @@ WITH base AS (
         , TRIM(objetivo) AS objetivo
         , periodo_inicio
         , periodo_fim
+        -- periodo inclusivo (+1); divisao em NUMERIC evita erro acumulado de dizima
         , (periodo_fim - periodo_inicio + 1) AS qtd_dias
         , clicks_planejado
         , receita_planejado

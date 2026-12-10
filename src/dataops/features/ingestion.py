@@ -32,6 +32,7 @@ def report_window(
         return Err(
             DomainError("INVALID_WINDOW", "a data de inicio não pode estar apos a data final")
         )
+    # contagem inclusiva: a API limita a consulta a no maximo 60 dias
     days = (end_date - start_date).days + 1
     if days > MAX_WINDOW_DAYS:
         return Err(
@@ -55,6 +56,7 @@ def parse_media_rows(raw_rows: list[dict[str, Any]]) -> Result[tuple[MediaRow, .
 
     for i, item in enumerate(raw_rows):
         try:
+            # taxonomia esperada: origem_formato_objetivo_audiencia_regiao
             campaign = str(item["campaign_name"]).strip()
             parts = [p.strip() for p in campaign.split("_")]
             if len(parts) != 5 or any(not p for p in parts):

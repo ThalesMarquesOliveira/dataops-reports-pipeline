@@ -8,5 +8,6 @@ SELECT
     , TRIM(SPLIT_PART(campaign_name, '_', 4)) AS audiencia
     , TRIM(SPLIT_PART(campaign_name, '_', 5)) AS regiao
     , clicks::NUMERIC AS clicks_realizado
+    -- API retorna apenas cost como metrica monetaria; mapeado aqui para receita_realizada
     , cost::NUMERIC AS receita_realizada
 FROM bronze_media_performance;

@@ -1,4 +1,5 @@
 CREATE OR REPLACE VIEW gold_realizado_vs_planejado AS
+-- pre-agregacao por (data, origem, formato, objetivo) evita fan-out cartesiano com audiencia/regiao
 WITH realizado AS (
     SELECT
         run_id

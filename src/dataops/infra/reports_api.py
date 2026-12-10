@@ -60,6 +60,7 @@ def make_reports_api(
             if not token:
                 return Err(DomainError("AUTH_FAILED", "access_token vazio na resposta"))
 
+            # margem de 60s para nao usar token perto de expirar no asyncio.gather
             cached_token = token
             expires_at = now() + max(0, ttl - 60)
             return Ok(token)
@@ -76,6 +77,7 @@ def make_reports_api(
                 case Ok(token):
                     pass
 
+            # a API exige access_token tambem no body JSON (somente header retorna 401)
             body = {**payload, "access_token": token}
             headers = {"Authorization": f"Bearer {token}"}
 
