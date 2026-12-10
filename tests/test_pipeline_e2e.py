@@ -1,6 +1,6 @@
 import json
 import os
-from datetime import date
+from datetime import date, timedelta
 from pathlib import Path
 from uuid import uuid4
 
@@ -11,9 +11,9 @@ from pydantic import SecretStr
 
 from dataops.features.ingestion import DateRange
 from dataops.infra.reports_api import make_reports_api
-from dataops.main import run_pipeline
+from dataops.main import create_app, run_pipeline
 from dataops.shared.config import AppSettings
-from dataops.shared.result import Ok
+from dataops.shared.result import Err, Ok
 
 API_URL = "https://fake-api.local/reports"
 DSN = os.getenv("TEST_DATABASE_URL", "postgresql://dataops:dataops@localhost:5433/dataops")
@@ -151,3 +151,71 @@ async def test_pipeline_end_to_end(tmp_path: Path):
 
     plan_csv = pl.read_csv(tmp_path / "gold" / run_id / "planejado_vs_realizado.csv")
     assert plan_csv.height == 450
+
+
+async def test_api_missing_credentials_returns_auth_failed(tmp_path: Path):
+    empty_settings = AppSettings(
+        api_url="",
+        api_client_id="",
+        api_client_secret=SecretStr(""),
+        api_jwt_key=SecretStr(""),
+        credentials_file=None,
+        database_url=DSN,
+        data_dir=tmp_path,
+    )
+    async with httpx.AsyncClient() as client:
+        generate, _, _ = make_reports_api(client, empty_settings, sleep=no_sleep)
+        res = await generate(DateRange(date(2026, 11, 1), date(2026, 11, 10)))
+    assert isinstance(res, Err) and res.error.code == "AUTH_FAILED"
+
+
+@respx.mock
+async def test_fastapi_http_routes(tmp_path: Path):
+    run_id = f"http-{uuid4().hex[:8]}"
+
+    def fake_api(req: httpx.Request) -> httpx.Response:
+        body = json.loads(req.content)
+        match body["resource"]:
+            case "get_access_token":
+                return httpx.Response(200, json={"access_token": "tok-http", "expires_in": 3600})
+            case "generate_report":
+                return httpx.Response(200, json={"process_id": run_id})
+            case "check_report":
+                return httpx.Response(200, json={"created_at": "2026-12-10", "ready": True})
+            case "get_data":
+                return httpx.Response(200, json=SAMPLE_REPORTS[body["report_type"]])
+            case _:
+                return httpx.Response(400)
+
+    respx.route(host="test").pass_through()
+    respx.post(API_URL).mock(side_effect=fake_api)
+
+    app = create_app(make_settings(tmp_path))
+    transport = httpx.ASGITransport(app=app)
+
+    async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+        health = await client.get("/health")
+        assert health.status_code == 200 and health.json() == {"status": "ok"}
+
+        missing = await client.get("/v1/artifacts/nao-existe")
+        assert missing.status_code == 404
+
+        today = date.today()
+        bad_win = await client.post(
+            "/v1/pipelines/run",
+            json={"start": (today - timedelta(days=90)).isoformat(), "end": today.isoformat()},
+        )
+        assert bad_win.status_code == 400
+
+        run_resp = await client.post("/v1/pipelines/run", json={})
+        assert run_resp.status_code == 200
+        assert run_resp.json()["process_id"] == run_id
+
+        artifacts = await client.get(f"/v1/artifacts/{run_id}")
+        assert artifacts.status_code == 200
+        body = artifacts.json()
+        assert body["rows"]["transactions_products"] == 1
+        assert "transactions_products" in body["artifacts"]
+
+        traversal = await client.get("/v1/artifacts/foo..bar")
+        assert traversal.status_code == 422

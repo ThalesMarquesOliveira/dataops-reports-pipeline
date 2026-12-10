@@ -27,7 +27,15 @@ def report_window(
     if end_date > today:
         return Err(DomainError("INVALID_WINDOW", "a data final não pode estar no futuro"))
 
-    start_date = start or planned_start or (end_date - timedelta(days=MAX_WINDOW_DAYS - 1))
+    earliest = end_date - timedelta(days=MAX_WINDOW_DAYS - 1)
+    if start is not None:
+        start_date = start
+    elif planned_start is not None:
+        # limita ao teto de 60 dias quando o planejado ficar mais antigo que a janela da API
+        start_date = max(planned_start, earliest)
+    else:
+        start_date = earliest
+
     if start_date > end_date:
         return Err(
             DomainError("INVALID_WINDOW", "a data de inicio não pode estar apos a data final")

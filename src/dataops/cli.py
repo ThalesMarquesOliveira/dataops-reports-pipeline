@@ -23,13 +23,17 @@ def main() -> None:
     settings = load_settings()
     logging.basicConfig(level=settings.log_level, format="%(asctime)s %(levelname)s %(message)s")
 
+    # psycopg 3 async requer SelectorEventLoop no Windows (ProactorEventLoop nao e suportado)
+    loop_factory = asyncio.SelectorEventLoop if sys.platform == "win32" else None
+
     res = asyncio.run(
         run_pipeline(
             settings,
             process_id=args.process_id,
             start=args.start,
             end=args.end,
-        )
+        ),
+        loop_factory=loop_factory,
     )
     if isinstance(res, Err):
         print(f"[{res.error.code}] {res.error.message}", file=sys.stderr)

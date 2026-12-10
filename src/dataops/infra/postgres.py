@@ -1,3 +1,4 @@
+import asyncio
 from decimal import Decimal
 from pathlib import Path
 
@@ -8,14 +9,40 @@ from dataops.features.ingestion import MediaRow
 from dataops.features.reconciliation import AuditDeltas, ReconciliationResult
 from dataops.shared.result import DomainError, Err, Ok, Result
 
+_ddl_lock = asyncio.Lock()
+_bootstrapped: set[tuple[str, Path]] = set()
+
 
 async def check_db(dsn: str) -> Result[None, DomainError]:
     try:
-        async with await psycopg.AsyncConnection.connect(dsn) as conn:
+        async with await psycopg.AsyncConnection.connect(dsn, connect_timeout=3) as conn:
             await conn.execute("SELECT 1")
         return Ok(None)
     except psycopg.Error as err:
         return Err(DomainError("INFRA_ERROR", f"postgres indisponível: {err}"))
+
+
+async def _ensure_schema(dsn: str, sql_dir: Path) -> None:
+    key = (dsn, sql_dir.resolve())
+    if key in _bootstrapped:
+        return
+
+    ddl_files = (
+        "00_schema.sql",
+        "01_realizado_taxonomia.sql",
+        "02_planejado_diario.sql",
+        "03_consolidado.sql",
+    )
+    # executa o DDL uma unica vez por processo, evitando lock em CREATE VIEW sob concorrencia
+    async with _ddl_lock:
+        if key in _bootstrapped:
+            return
+        async with await psycopg.AsyncConnection.connect(dsn) as conn:
+            async with conn.cursor() as cur:
+                for name in ddl_files:
+                    await cur.execute((sql_dir / name).read_bytes())
+            await conn.commit()
+        _bootstrapped.add(key)
 
 
 async def run_sql_reconciliation(
@@ -25,12 +52,6 @@ async def run_sql_reconciliation(
     media: tuple[MediaRow, ...],
     planned: pl.DataFrame,
 ) -> Result[ReconciliationResult, DomainError]:
-    ddl_files = [
-        "00_schema.sql",
-        "01_realizado_taxonomia.sql",
-        "02_planejado_diario.sql",
-        "03_consolidado.sql",
-    ]
     gold_cols = [
         "data",
         "origem",
@@ -43,11 +64,9 @@ async def run_sql_reconciliation(
     ]
 
     try:
+        await _ensure_schema(dsn, sql_dir)
         async with await psycopg.AsyncConnection.connect(dsn) as conn:
             async with conn.cursor() as cur:
-                for name in ddl_files:
-                    await cur.execute((sql_dir / name).read_bytes())
-
                 # limpa apenas o run_id atual para garantir idempotencia sem TRUNCATE global
                 await cur.execute(
                     "DELETE FROM bronze_media_performance WHERE run_id = %s", (run_id,)

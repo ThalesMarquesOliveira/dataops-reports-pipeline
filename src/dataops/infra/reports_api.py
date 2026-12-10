@@ -33,13 +33,24 @@ def make_reports_api(
             if not force_refresh and cached_token and now() < expires_at:
                 return Ok(cached_token)
 
+            client_secret = settings.api_client_secret.get_secret_value()
+            jwt_key = settings.api_jwt_key.get_secret_value()
+            if not all((settings.api_url, settings.api_client_id, client_secret, jwt_key)):
+                return Err(
+                    DomainError(
+                        "AUTH_FAILED",
+                        "credenciais da API ausentes: preencha API_URL, API_CLIENT_ID, "
+                        "API_CLIENT_SECRET e API_JWT_KEY no .env ou configure CREDENTIALS_FILE",
+                    )
+                )
+
             body = {
                 "resource": "get_access_token",
                 "credentials": {
                     "grant_type": "client_credentials",
                     "client_id": settings.api_client_id,
-                    "client_secret": settings.api_client_secret.get_secret_value(),
-                    "jwt_key": settings.api_jwt_key.get_secret_value(),
+                    "client_secret": client_secret,
+                    "jwt_key": jwt_key,
                 },
             }
             try:

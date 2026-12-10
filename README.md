@@ -30,7 +30,7 @@ Pipeline de DataOps que coleta relatórios de uma API OAuth 2.0, cruza transaç�
 ## Como rodar
 
 ### 1. Configurar ambiente
-Copie o modelo de variáveis e coloque seu `credenciais.json` na raiz (ambos estão no `.gitignore`):
+Copie o modelo de variáveis e preencha as credenciais da API (`API_URL`, `API_CLIENT_ID`, `API_CLIENT_SECRET` e `API_JWT_KEY`) no `.env` (nunca versionado). Para execução local via CLI, você também pode apontar `CREDENTIALS_FILE=credenciais.json`:
 
 ```bash
 cp .env.example .env
@@ -50,6 +50,10 @@ Pela API HTTP ou pela CLI (ambas executam exatamente o mesmo `run_pipeline`):
 curl -X POST http://localhost:8000/v1/pipelines/run \
   -H "Content-Type: application/json" \
   -d '{}'
+
+# Via CLI dentro do container
+docker compose exec -it api bash
+dataops run
 
 # Via CLI local
 uv run dataops run

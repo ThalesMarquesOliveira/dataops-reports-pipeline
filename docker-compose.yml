@@ -10,6 +10,9 @@ services:
     volumes:
       - postgres_data:/var/lib/postgresql/data
       - ./sql/00_schema.sql:/docker-entrypoint-initdb.d/00_schema.sql:ro
+      - ./sql/01_realizado_taxonomia.sql:/docker-entrypoint-initdb.d/01_realizado_taxonomia.sql:ro
+      - ./sql/02_planejado_diario.sql:/docker-entrypoint-initdb.d/02_planejado_diario.sql:ro
+      - ./sql/03_consolidado.sql:/docker-entrypoint-initdb.d/03_consolidado.sql:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
       interval: 5s
@@ -18,13 +21,19 @@ services:
     networks:
       - dataops_net
 
+  # Garante permissao de escrita em ./data para o appuser (UID 10001) e para a CLI local
+  init-data:
+    image: alpine:3.21
+    command: ["sh", "-c", "mkdir -p /app/data && chown -R 10001:10001 /app/data && chmod -R a+rwX /app/data"]
+    volumes:
+      - ./data:/app/data
+
   api:
     build:
       context: .
       dockerfile: Dockerfile
     env_file:
-      - path: .env
-        required: false
+      - .env
     environment:
       DATABASE_URL: postgresql://${POSTGRES_USER:-dataops}:${POSTGRES_PASSWORD:-dataops}@postgres:5432/${POSTGRES_DB:-dataops}
     ports:
@@ -35,6 +44,8 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+      init-data:
+        condition: service_completed_successfully
     networks:
       - dataops_net
 

@@ -20,7 +20,7 @@ class AppSettings(BaseSettings):
     api_jwt_key: SecretStr = SecretStr("")
     credentials_file: Path | None = None
 
-    database_url: str = "postgresql://dataops:dataops@localhost:5432/dataops"
+    database_url: str = "postgresql://dataops:dataops@localhost:5433/dataops"
     data_dir: Path = Path("./data")
     log_level: str = "INFO"
     cors_origins: tuple[str, ...] = ("http://localhost:3000",)

@@ -1,10 +1,20 @@
 import json
+import re
 from pathlib import Path
 from typing import Any
 
 import polars as pl
 
 from dataops.shared.result import DomainError, Err, Ok, Result
+
+_RUN_ID_RE = re.compile(r"^[A-Za-z0-9_-]+$")
+
+
+def _safe_run_dir(data_dir: Path, layer: str, run_id: str) -> Result[Path, DomainError]:
+    # evita path traversal (.., /, \) via process_id na rota HTTP ou CLI
+    if not _RUN_ID_RE.fullmatch(run_id):
+        return Err(DomainError("VALIDATION_ERROR", f"process_id inválido: {run_id!r}"))
+    return Ok(data_dir / layer / run_id)
 
 
 def _write_json(path: Path, payload: Any) -> None:
@@ -26,8 +36,11 @@ def save_bronze(
     products: list[dict[str, Any]],
     media: list[dict[str, Any]],
 ) -> Result[Path, DomainError]:
+    dir_res = _safe_run_dir(data_dir, "bronze", run_id)
+    if isinstance(dir_res, Err):
+        return dir_res
+    folder = dir_res.value
     try:
-        folder = data_dir / "bronze" / run_id
         folder.mkdir(parents=True, exist_ok=True)
         _write_json(folder / "transactions.json", transactions)
         _write_json(folder / "products.json", products)
@@ -44,8 +57,11 @@ def save_gold(
     consolidated: pl.DataFrame,
     audit: dict[str, Any],
 ) -> Result[Path, DomainError]:
+    dir_res = _safe_run_dir(data_dir, "gold", run_id)
+    if isinstance(dir_res, Err):
+        return dir_res
+    folder = dir_res.value
     try:
-        folder = data_dir / "gold" / run_id
         folder.mkdir(parents=True, exist_ok=True)
         _write_csv(folder / "transactions_products.csv", tx_products)
         _write_csv(folder / "planejado_vs_realizado.csv", consolidated)
@@ -56,7 +72,10 @@ def save_gold(
 
 
 def read_audit(data_dir: Path, run_id: str) -> Result[dict[str, Any], DomainError]:
-    path = data_dir / "gold" / run_id / "audit_report.json"
+    dir_res = _safe_run_dir(data_dir, "gold", run_id)
+    if isinstance(dir_res, Err):
+        return dir_res
+    path = dir_res.value / "audit_report.json"
     if not path.exists():
         return Err(DomainError("NOT_FOUND", f"artefatos não encontrados para {run_id}"))
     try:

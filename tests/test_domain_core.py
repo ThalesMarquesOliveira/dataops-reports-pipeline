@@ -19,6 +19,11 @@ def test_window_limits():
     assert isinstance(ok, Ok)
     assert ok.value.start == today - timedelta(days=30)
 
+    # quando o planejado fica mais antigo que 60 dias, clampa automaticamente ao teto
+    clamped = report_window(today, planned_start=today - timedelta(days=90))
+    assert isinstance(clamped, Ok)
+    assert clamped.value.start == today - timedelta(days=59)
+
     over_60 = report_window(today, start=today - timedelta(days=60), end=today)
     assert isinstance(over_60, Err) and over_60.error.code == "INVALID_WINDOW"
 

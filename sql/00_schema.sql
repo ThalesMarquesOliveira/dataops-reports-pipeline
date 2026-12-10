@@ -20,3 +20,6 @@ CREATE TABLE IF NOT EXISTS bronze_planejado (
     , clicks_planejado NUMERIC(24, 12) NOT NULL
     , receita_planejado NUMERIC(24, 12) NOT NULL
 );
+
+CREATE INDEX IF NOT EXISTS idx_bronze_media_run_id ON bronze_media_performance (run_id);
+CREATE INDEX IF NOT EXISTS idx_bronze_planejado_run_id ON bronze_planejado (run_id);
